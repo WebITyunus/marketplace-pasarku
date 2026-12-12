@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+@source '../../resources/views';
+@source '../../app/Livewire';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-brand-50:  #FFF3EC;
+    --color-brand-100: #FFE4D3;
+    --color-brand-400: #FF9A5C;
+    --color-brand-500: #FF6B35;
+    --color-brand-600: #E85A28;
+
+    --color-ink-900: #14142B;
+    --color-ink-800: #1F1F3A;
+    --color-ink-700: #2A2A48;
+
+    --color-cream:  #FFF9F5;
+    --color-line:   #F0E6DE;
+    --color-muted:  #6B6B80;
+    --color-mint:   #16C79A;
+    --color-info:   #4F46E5;
+    --color-warn:   #F59E0B;
+    --color-danger: #EF4444;
+}
+
+@layer base {
+    body {
+        @apply bg-cream text-ink-900;
+    }
+}
+
+/* scrollbar halus untuk sidebar */
+.scrollbar-thin::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #E5D9CE;
+    border-radius: 999px;
+}
