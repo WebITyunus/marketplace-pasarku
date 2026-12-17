@@ -39,5 +39,5 @@ Route::livewire('/detail-paket-langganan-seller/{planId}', 'pages::user.detail-p
 // halaman Umum
 Route::livewire('/home', 'pages::home.index')->name('home');
 Route::livewire('/detail-barang/{slug}', 'pages::home.detail')->name('detail-barang');
-Route::livewire('/halaman-toko', 'pages::home.toko')->name('halaman-toko');
+Route::livewire('/halaman-toko/{slug}', 'pages::home.toko')->name('halaman-toko');
 

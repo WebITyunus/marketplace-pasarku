@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\categories;
 use App\Models\Listing;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -43,9 +44,27 @@ new class extends Component
 
 public function render()
 {
+    // Mengambil ID kategori utama
+    $kategoriUtamaId = $this->datalisting->category->parent_id
+        ?? $this->datalisting->category_id;
 
+    // Mengambil semua ID kategori dalam kategori utama tersebut
+    $kategoriIds =categories::where('id', $kategoriUtamaId)
+        ->orWhere('parent_id', $kategoriUtamaId)
+        ->pluck('id');
 
-    return $this->view()->layout('layouts.home');
+    // Mengambil produk serupa
+    $produkserupa = Listing::with(['images', 'store'])
+        ->whereIn('category_id', $kategoriIds)
+        ->where('status', 'active')
+        ->where('id', '!=', $this->datalisting->id)
+        ->latest()
+        ->limit(4)
+        ->get();
+
+    return $this->view([
+        'produkserupa' => $produkserupa,
+    ])->layout('layouts.home');
 }
 };
 ?>
@@ -89,13 +108,19 @@ public function render()
     {{-- ===================== BREADCRUMB ===================== --}}
     <div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
         <nav class="flex flex-wrap items-center gap-1.5 text-[13px] text-muted" aria-label="Breadcrumb">
-            <a href="/" class="transition hover:text-brand-500">Beranda</a>
+            <a href="{{ route('home') }}"
+    class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted transition hover:text-brand-500">
+    <icon name="arrow-left" />
+    Beranda
+</a>
+<span class="text-muted/50">/</span>
+<a href="{{ url()->previous() }}"
+    class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted transition hover:text-brand-500">
+    <icon name="arrow-left" />
+    Kembali
+</a>
             <span class="text-muted/50">/</span>
-            <a href="#" class="transition hover:text-brand-500">Elektronik</a>
-            <span class="text-muted/50">/</span>
-            <a href="#" class="transition hover:text-brand-500">Smartphone</a>
-            <span class="text-muted/50">/</span>
-            <span class="font-medium text-ink-900 line-clamp-1">iPhone 12 Pro</span>
+            <span class="font-medium text-ink-900 line-clamp-1">{{ $datalisting->name }}</span>
         </nav>
     </div>
 
@@ -276,7 +301,7 @@ public function render()
     @if ($datalisting->store)
         <a
             {{-- href="{{ route('toko.detail', $datalisting->store->slug ?? $datalisting->store->id) }}" --}}
-            href=""
+            href="{{ route('halaman-toko',$datalisting->store->slug) }}"
             wire:navigate
             class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-cream px-2.5 py-1 text-[11.5px] font-semibold text-ink-900 transition hover:border-brand-500 hover:bg-brand-50 hover:text-brand-500"
         >
@@ -420,87 +445,87 @@ public function render()
             </div>
         </section> --}}
 
-        {{-- ===================== PRODUK SERUPA ===================== --}}
-        <section class="mt-8">
-            <div class="mb-4 flex items-end justify-between">
-                <div>
-                    <h2 class="text-lg font-extrabold tracking-tight sm:text-xl">Produk Serupa dari Penjual Lain</h2>
-                    <p class="mt-0.5 text-[13px] text-muted">Barang sejenis yang mungkin kamu suka</p>
+{{-- ===================== PRODUK SERUPA ===================== --}}
+<section class="mt-8">
+
+    <div class="mb-4 flex items-end justify-between">
+        <div>
+            <h2 class="text-lg font-extrabold tracking-tight sm:text-xl">
+                Produk Serupa dari Penjual Lain
+            </h2>
+            <p class="mt-0.5 text-[13px] text-muted">
+                Barang sejenis yang mungkin kamu suka
+            </p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+
+        @forelse ($produkserupa as $item)
+
+            <a href="{{ route('detail-barang', $item->slug) }}"
+                class="group overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(20,20,43,.08)]">
+
+                {{-- Gambar produk --}}
+                <div class="relative grid aspect-square place-items-center overflow-hidden bg-gray-100">
+
+                    @if ($item->images->isNotEmpty())
+                        <img
+                            src="{{ asset('storage/' . $item->images->first()->image_path) }}"
+                            alt="{{ $item->name }}"
+                            class="size-full object-cover transition duration-300 group-hover:scale-105">
+                    @else
+                        <span class="text-5xl">📦</span>
+                    @endif
+
+                    {{-- Kondisi --}}
+                    <span class="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-brand-600 backdrop-blur">
+                        {{ $item->condition === 'new' ? 'Baru' : 'Bekas' }}
+                    </span>
+
                 </div>
-                <a href="#" class="hidden shrink-0 text-[13px] font-semibold text-brand-500 transition hover:text-brand-600 sm:block">
-                    Lihat semua →
-                </a>
+
+                {{-- Informasi produk --}}
+                <div class="p-3">
+
+                    <h3 class="line-clamp-2 text-[13px] font-semibold leading-snug">
+                        {{ $item->name }}
+                    </h3>
+
+                    <div class="mt-1 text-[15px] font-extrabold text-brand-500">
+                        Rp {{ number_format($item->price, 0, ',', '.') }}
+                    </div>
+
+                    <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted">
+
+                        <span class="truncate">
+                            📍 {{ $item->store?->city ?? 'Lokasi belum tersedia' }}
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </a>
+
+        @empty
+
+            <div class="col-span-full py-10 text-center">
+                <div class="text-4xl">📦</div>
+
+                <h3 class="mt-3 text-sm font-bold text-ink-900">
+                    Belum ada produk serupa
+                </h3>
+
+                <p class="mt-1 text-xs text-muted">
+                    Produk lain dalam kategori ini belum tersedia.
+                </p>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        @endforelse
 
-                <article class="group overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(20,20,43,.08)]">
-                    <div class="relative grid aspect-square place-items-center bg-gradient-to-br from-[#D4E4FF] to-[#A5C7FF] text-5xl">
-                        📱
-                        <span class="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-brand-600 backdrop-blur">Bekas</span>
-                    </div>
-                    <div class="p-3">
-                        <h3 class="line-clamp-2 text-[13px] font-semibold leading-snug">iPhone 13 Mini 128GB</h3>
-                        <div class="mt-1 text-[15px] font-extrabold text-brand-500">Rp 7.900.000</div>
-                        <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted">
-                            <span class="truncate">📍 Bandung</span>
-                            <span class="shrink-0">⭐ 4.8</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="group overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(20,20,43,.08)]">
-                    <div class="relative grid aspect-square place-items-center bg-gradient-to-br from-[#FFE4D3] to-[#FFC9A8] text-5xl">
-                        📱
-                        <span class="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-mint backdrop-blur">Baru</span>
-                    </div>
-                    <div class="p-3">
-                        <h3 class="line-clamp-2 text-[13px] font-semibold leading-snug">iPhone 12 64GB Garansi iBox</h3>
-                        <div class="mt-1 text-[15px] font-extrabold text-brand-500">Rp 8.200.000</div>
-                        <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted">
-                            <span class="truncate">📍 Jakarta</span>
-                            <span class="shrink-0">⭐ 5.0</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="group overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(20,20,43,.08)]">
-                    <div class="relative grid aspect-square place-items-center bg-gradient-to-br from-[#FFD9C2] to-[#FFB085] text-5xl">
-                        📱
-                        <span class="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-brand-600 backdrop-blur">Bekas</span>
-                    </div>
-                    <div class="p-3">
-                        <h3 class="line-clamp-2 text-[13px] font-semibold leading-snug">iPhone 12 Pro Max 256GB</h3>
-                        <div class="mt-1 text-[15px] font-extrabold text-brand-500">Rp 9.500.000</div>
-                        <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted">
-                            <span class="truncate">📍 Surabaya</span>
-                            <span class="shrink-0">⭐ 4.9</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="group overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(20,20,43,.08)]">
-                    <div class="relative grid aspect-square place-items-center bg-gradient-to-br from-[#F0D9FF] to-[#D9B8FF] text-5xl">
-                        📱
-                        <span class="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#4F46E5] backdrop-blur">Layak</span>
-                    </div>
-                    <div class="p-3">
-                        <h3 class="line-clamp-2 text-[13px] font-semibold leading-snug">iPhone 11 64GB Fullset</h3>
-                        <div class="mt-1 text-[15px] font-extrabold text-brand-500">Rp 4.300.000</div>
-                        <div class="mt-1.5 flex items-center justify-between text-[11px] text-muted">
-                            <span class="truncate">📍 Yogyakarta</span>
-                            <span class="shrink-0">⭐ 4.7</span>
-                        </div>
-                    </div>
-                </article>
-            </div>
-
-            <div class="mt-5 text-center sm:hidden">
-                <a href="#" class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand-500">
-                    Lihat semua produk →
-                </a>
-            </div>
-        </section>
+    </div>
+</section>
 
     </main>
 
