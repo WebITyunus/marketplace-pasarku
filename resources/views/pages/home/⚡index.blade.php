@@ -2,7 +2,11 @@
 <?php
 
 use App\Models\categories;
+use App\Models\districts;
 use App\Models\Listing;
+use App\Models\provinces;
+use App\Models\regencies;
+use App\Models\Stores;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -22,7 +26,9 @@ public string $hargaMax = '';
 public string $hargaMinAktif = '';
 public string $hargaMaxAktif = '';
 
-public string $cariwilayah = '';
+public $cariprovinsi = '';
+public $carikabupaten = '';
+public $carikecamatan = '';
 
 public function updatedSearch()
 {
@@ -119,13 +125,18 @@ public function resetFilter()
         'hargaMax',
         'hargaMinAktif',
         'hargaMaxAktif',
-        'cariwilayah',
+        'cariprovinsi',
+        'carikabupaten',
+        'carikecamatan',
     ]);
 
     $this->resetPage();
 }
+
+
     public function render()
     {
+
 $kategori = categories::query()
     ->whereNull('parent_id')
     ->whereNull('store_id')
@@ -196,10 +207,24 @@ $produk = Listing::query()
         $query->where('price', '<=', $this->hargaMaxAktif);
     })
 
-    // Wilayah
-    ->when($this->cariwilayah, function ($query) {
-        $query->where('district', $this->cariwilayah);
-    })
+// Filter wilayah
+->when($this->cariprovinsi, function ($query) {
+    $query->whereHas('store', function ($q) {
+        $q->where('province_id', $this->cariprovinsi);
+    });
+})
+
+->when($this->carikabupaten, function ($query) {
+    $query->whereHas('store', function ($q) {
+        $q->where('regencies_id', $this->carikabupaten);
+    });
+})
+
+->when($this->carikecamatan, function ($query) {
+    $query->whereHas('store', function ($q) {
+        $q->where('district_id', $this->carikecamatan);
+    });
+})
 
     ->latest()
     ->paginate(12);
@@ -207,11 +232,22 @@ $produk = Listing::query()
     ? categories::find($this->carikategori)
     : null;
 $totalSemuaProduk = Listing::count();
+$provinsi = provinces::select(['id','name'])->get();
+$kabupaten = regencies::query()->select(['id', 'name', 'province_id'])
+    ->when($this->cariprovinsi, function ($query) {
+        $query->where('province_id', $this->cariprovinsi);
+    })->orderBy('name')->get();
+$kecamatan = districts::select(['id','name','regency_id'])->when($this->carikabupaten,function ($query){
+    $query->where('regency_id',$this->carikabupaten);
+})->orderBy('name')->get();
         return $this->view([
             'produk' => $produk,
             'kategori' => $kategori,
             'kategoriAktif' => $kategoriAktif,
             'totalSemuaProduk' => $totalSemuaProduk,
+            'provinsi' => $provinsi,
+            'kabupaten' => $kabupaten,
+            'kecamatan' => $kecamatan,
 
         ])->layout('layouts.home');
     }
@@ -484,19 +520,82 @@ $totalSemuaProduk = Listing::count();
                     </button>
                 </div>
 
-                {{-- LOKASI --}}
-                <div class="mb-5 border-b border-line pb-5">
-                    <h3 class="mb-2.5 text-sm font-bold">Lokasi</h3>
-                    <select class="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15">
-                        <option>Semua Lokasi</option>
-                        <option>Jakarta</option>
-                        <option>Bandung</option>
-                        <option>Surabaya</option>
-                        <option>Yogyakarta</option>
-                        <option>Semarang</option>
-                        <option>Denpasar</option>
-                    </select>
-                </div>
+{{-- ===================== FILTER LOKASI ===================== --}}
+<div class="mb-5 border-b border-line pb-5">
+    <div class="mb-3 flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-500/10 text-brand-500">
+            <i class="fa-solid fa-location-dot text-xs"></i>
+        </div>
+        <h3 class="text-sm font-bold text-heading">Lokasi Penjual</h3>
+    </div>
+
+    <div class="space-y-3">
+
+        {{-- PROVINSI --}}
+        <div>
+            <label for="cariprovinsi" class="mb-1.5 block text-xs font-semibold text-muted">
+                Provinsi
+            </label>
+
+            <select
+                id="cariprovinsi"
+                wire:model.live="cariprovinsi"
+                class="w-full cursor-pointer rounded-xl border border-line bg-white px-3 py-2.5 text-[13px] text-heading outline-none transition hover:border-brand-500/50 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+            >
+                <option value="">Semua provinsi</option>
+                @foreach ($provinsi as $prov)
+                    <option value="{{ $prov->id }}">
+                        {{ $prov->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        {{-- KABUPATEN --}}
+        <div>
+            <label for="carikabupaten" class="mb-1.5 block text-xs font-semibold text-muted">
+                Kabupaten / Kota
+            </label>
+
+            <select
+                id="carikabupaten"
+                wire:model.live="carikabupaten"
+                {{-- @disabled(!$cariprovinsi) --}}
+                class="w-full cursor-pointer rounded-xl border border-line bg-white px-3 py-2.5 text-[13px] text-heading outline-none transition hover:border-brand-500/50 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-muted"
+            >
+                <option value="">Semua kabupaten / kota</option>
+                @foreach ($kabupaten as $kab)
+                    <option value="{{ $kab->id }}">
+                        {{ $kab->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        {{-- KECAMATAN --}}
+        <div>
+            <label for="carikecamatan" class="mb-1.5 block text-xs font-semibold text-muted">
+                Kecamatan
+            </label>
+
+            <select
+                id="carikecamatan"
+                wire:model.live="carikecamatan"
+                {{-- @disabled(!$carikabupaten) --}}
+                class="w-full cursor-pointer rounded-xl border border-line bg-white px-3 py-2.5 text-[13px] text-heading outline-none transition hover:border-brand-500/50 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-muted"
+            >
+                <option value="">Semua kecamatan</option>
+                @foreach ($kecamatan as $kec)
+                    <option value="{{ $kec->id }}">
+                        {{ $kec->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+    </div>
+</div>
+
 
                 {{-- reset --}}
                 <button  type="button"

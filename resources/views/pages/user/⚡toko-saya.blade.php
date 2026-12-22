@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\districts;
+use App\Models\provinces;
+use App\Models\regencies;
 use App\Models\Stores;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -14,12 +17,25 @@ new class extends Component
     public $phone = '';
     public $whatsapp = '';
     public $address = '';
-    public $district = '';
-    public $city = '';
-    public $province = '';
     public $idtoko;
 
-    public function mount()
+// ID wilayah
+public $provinceId = null;
+public $cityId = null;
+public $districtId = null;
+public $villageId = null;
+
+// Nama wilayah
+public $province = '';
+public $city = '';
+public $district = '';
+
+// Pencarian
+public string $searchProvince = '';
+public string $searchCity = '';
+public string $searchDistrict = '';
+
+public function mount()
 {
     $data = Auth::user()->usertoko;
 
@@ -33,9 +49,60 @@ new class extends Component
     $this->phone = $data->phone;
     $this->whatsapp = $data->whatsapp;
     $this->address = $data->address;
-    $this->district = $data->district;
-    $this->city = $data->city;
+
+    // Ambil ID wilayah
+    $this->provinceId = $data->province_id;
+    $this->cityId = $data->regency_id;
+    $this->districtId = $data->district_id;
+    $this->villageId = $data->village_id;
+
+    // Ambil nama wilayah
     $this->province = $data->province;
+    $this->city = $data->city;
+    $this->district = $data->district;
+}
+
+
+public function pilihProvinsi($id, $name): void
+{
+    $this->provinceId = $id;
+    $this->province = $name;
+
+    $this->cityId = null;
+    $this->city = '';
+
+    $this->districtId = null;
+    $this->district = '';
+
+    $this->villageId = null;
+
+    $this->searchProvince = '';
+    $this->searchCity = '';
+    $this->searchDistrict = '';
+}
+
+public function pilihKota($id, $name): void
+{
+    $this->cityId = $id;
+    $this->city = $name;
+
+    $this->districtId = null;
+    $this->district = '';
+
+    $this->villageId = null;
+
+    $this->searchCity = '';
+    $this->searchDistrict = '';
+}
+
+public function pilihKecamatan($id, $name): void
+{
+    $this->districtId = $id;
+    $this->district = $name;
+
+    $this->villageId = null;
+
+    $this->searchDistrict = '';
 }
 
 public function simpan()
@@ -47,10 +114,26 @@ public function simpan()
         'phone' => 'nullable|string|max:20',
         'whatsapp' => 'required|string|max:20',
         'address' => 'required|string',
-        'district' => 'required|string|max:100',
-        'city' => 'required|string|max:100',
-        'province' => 'required|string|max:100',
+
+        'provinceId' => 'required|exists:provinces,id',
+        'cityId' => 'required|exists:regencies,id',
+        'districtId' => 'required|exists:districts,id',
     ]);
+
+    // Pastikan relasi wilayah benar-benar sesuai
+    // $validRegency = regencies::where('id', $this->cityId)
+    //     ->where('province_id', $this->provinceId)
+    //     ->exists();
+
+    // $validDistrict = districts::where('id', $this->districtId)
+    //     ->where('regencies_id', $this->cityId)
+    //     ->exists();
+
+    // if (!$validRegency || !$validDistrict) {
+    //     throw \Illuminate\Validation\ValidationException::withMessages([
+    //         'districtId' => 'Kombinasi wilayah yang dipilih tidak valid.',
+    //     ]);
+    // }
 
     $data = Auth::user()->usertoko;
 
@@ -61,19 +144,58 @@ public function simpan()
         'phone' => $this->phone,
         'whatsapp' => $this->whatsapp,
         'address' => $this->address,
-        'district' => $this->district,
-        'city' => $this->city,
+
+        // Simpan foreign key
+        'province_id' => $this->provinceId,
+        'regencies_id' => $this->cityId,
+        'district_id' => $this->districtId,
+
+        // Simpan nama wilayah
         'province' => $this->province,
+        'city' => $this->city,
+        'district' => $this->district,
     ]);
 
-    session()->flash('success', 'Informasi toko berhasil diperbarui!');
+    session()->flash(
+        'success',
+        'Informasi toko berhasil diperbarui!'
+    );
 }
 
     public function render()
     {
+        $provinces = provinces::query()
+    ->when($this->searchProvince, function ($query) {
+        $query->where('name', 'like', '%' . $this->searchProvince . '%');
+    })
+    ->orderBy('name')
+    ->limit(15)
+    ->get();
+
+$regencies = regencies::query()
+    ->where('province_id', $this->provinceId)
+    ->when($this->searchCity, function ($query) {
+        $query->where('name', 'like', '%' . $this->searchCity . '%');
+    })
+    ->orderBy('name')
+    ->limit(15)
+    ->get();
+
+$districts = districts::query()
+    ->where('regency_id', $this->cityId)
+    ->when($this->searchDistrict, function ($query) {
+        $query->where('name', 'like', '%' . $this->searchDistrict . '%');
+    })
+    ->orderBy('name')
+    ->limit(15)
+    ->get();
+
         $data = Auth::user()->usertoko;
         return $this->view([
-            'data' => $data
+            'data' => $data,
+                'provinces' => $provinces,
+    'regencies' => $regencies,
+    'districts' => $districts,
         ])->layout('layouts.user');
     }
 };
@@ -342,25 +464,132 @@ public function simpan()
             </div>
 
             {{-- WILAYAH --}}
-            <div class="grid gap-3 sm:grid-cols-3">
-                <div>
-                    <label class="mb-1.5 block text-[12px] font-semibold">Kecamatan</label>
-                    <input type="text" wire:model="district"
-                        class="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                </div>
 
-                <div>
-                    <label class="mb-1.5 block text-[12px] font-semibold">Kota</label>
-                    <input type="text" wire:model="city"
-                        class="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                </div>
+{{-- ================= WILAYAH ================= --}}
+<div class="grid gap-4 sm:grid-cols-3">
 
-                <div class="col-span-2 sm:col-span-1">
-                    <label class="mb-1.5 block text-[12px] font-semibold">Provinsi</label>
-                    <input type="text" wire:model="province"
-                        class="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                </div>
+    {{-- PROVINSI --}}
+    <div>
+        <label class="mb-1.5 block text-[12px] font-semibold">
+            Provinsi
+        </label>
+
+        <div class="relative">
+            <input
+                type="text"
+                wire:model.live.debounce.300ms="searchProvince"
+                placeholder="Cari provinsi..."
+                class="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+            >
+
+            <div class="mt-1 max-h-40 overflow-y-auto rounded-lg border border-line bg-white shadow-sm">
+                @forelse ($provinces as $item)
+                    <button
+                        type="button"
+                        wire:key="province-{{ $item->id }}"
+                        wire:click="pilihProvinsi({{ $item->id }}, @js($item->name))"
+                        class="block w-full px-3 py-2 text-left text-[13px] hover:bg-brand-500/10"
+                    >
+                        {{ $item->name }}
+                    </button>
+                @empty
+                    <p class="px-3 py-2 text-[12px] text-muted">
+                        Provinsi tidak ditemukan.
+                    </p>
+                @endforelse
             </div>
+        </div>
+
+        @if ($province)
+            <p class="mt-2 text-[12px] text-green-600">
+                <span class="font-semibold">Dipilih:</span> {{ $province }}
+            </p>
+        @endif
+    </div>
+
+    {{-- KOTA / KABUPATEN --}}
+    <div>
+        <label class="mb-1.5 block text-[12px] font-semibold">
+            Kota / Kabupaten
+        </label>
+
+        <div class="relative">
+            <input
+                type="text"
+                wire:model.live.debounce.300ms="searchCity"
+                placeholder="{{ $provinceId ? 'Cari kota atau kabupaten...' : 'Pilih provinsi dahulu' }}"
+                @disabled(!$provinceId)
+                class="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-gray-100"
+            >
+
+            <div class="mt-1 max-h-40 overflow-y-auto rounded-lg border border-line bg-white shadow-sm">
+                @forelse ($regencies as $item)
+                    <button
+                        type="button"
+                        wire:key="regency-{{ $item->id }}"
+                        wire:click="pilihKota({{ $item->id }}, @js($item->name))"
+                        class="block w-full px-3 py-2 text-left text-[13px] hover:bg-brand-500/10"
+                    >
+                        {{ $item->name }}
+                    </button>
+                @empty
+                    <p class="px-3 py-2 text-[12px] text-muted">
+                        {{ $provinceId ? 'Kota/kabupaten tidak ditemukan.' : 'Pilih provinsi terlebih dahulu.' }}
+                    </p>
+                @endforelse
+            </div>
+        </div>
+
+        @if ($city)
+            <p class="mt-2 text-[12px] text-green-600">
+                <span class="font-semibold">Dipilih:</span> {{ $city }}
+            </p>
+        @endif
+    </div>
+
+    {{-- KECAMATAN --}}
+    <div>
+        <label class="mb-1.5 block text-[12px] font-semibold">
+            Kecamatan
+        </label>
+
+        <div class="relative">
+            <input
+                type="text"
+                wire:model.live.debounce.300ms="searchDistrict"
+                placeholder="{{ $cityId ? 'Cari kecamatan...' : 'Pilih kota dahulu' }}"
+                @disabled(!$cityId)
+                class="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-gray-100"
+            >
+
+            <div class="mt-1 max-h-40 overflow-y-auto rounded-lg border border-line bg-white shadow-sm">
+                @forelse ($districts as $item)
+                    <button
+                        type="button"
+                        wire:key="district-{{ $item->id }}"
+                        wire:click="pilihKecamatan({{ $item->id }}, @js($item->name))"
+                        class="block w-full px-3 py-2 text-left text-[13px] hover:bg-brand-500/10"
+                    >
+                        {{ $item->name }}
+                    </button>
+                @empty
+                    <p class="px-3 py-2 text-[12px] text-muted">
+                        {{ $cityId ? 'Kecamatan tidak ditemukan.' : 'Pilih kota terlebih dahulu.' }}
+                    </p>
+                @endforelse
+            </div>
+        </div>
+
+        @if ($district)
+            <p class="mt-2 text-[12px] text-green-600">
+                <span class="font-semibold">Dipilih:</span> {{ $district }}
+            </p>
+        @endif
+    </div>
+
+</div>
+
+
         </div>
 
         {{-- FOOTER --}}

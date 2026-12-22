@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class provinces extends Model
+{
+        protected $fillable = [
+        'name',
+        'code',
+    ];
+
+    public function regencies()
+{
+    return $this->hasMany(regencies::class);
+}
+}

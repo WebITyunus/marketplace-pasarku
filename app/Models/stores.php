@@ -11,6 +11,10 @@ class Stores extends Model
 
     protected $fillable = [
         'user_id',
+        'regencies_id',
+        'villages_id',
+        'district_id',
+        'province_id',
         'name',
         'slug',
         'description',
@@ -30,5 +34,15 @@ class Stores extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function district(): BelongsTo{
+        return $this->belongsTo(districts::class);
+    }
+        public function regencies(): BelongsTo{
+        return $this->belongsTo(regencies::class);
+    }
+        public function villages(): BelongsTo{
+        return $this->belongsTo(villages::class);
     }
 }

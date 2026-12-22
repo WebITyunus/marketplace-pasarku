@@ -32,5 +32,8 @@ return [
         'signature_key' => env('MIDTRANS_SIGNATURE_KEY'),
         'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
     ],
+    'wilayah' => [
+    'base_url' => env('WILAYAH_API_URL'),
+],
 
 ];
