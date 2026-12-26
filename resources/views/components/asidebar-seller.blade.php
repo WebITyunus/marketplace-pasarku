@@ -63,6 +63,11 @@
             Listing Barang
         </a>
 
+                <a href="{{ route('penjualan') }}" wire:navigate class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium text-ink-800 transition hover:bg-cream">
+            <span class="grid size-7 place-items-center rounded-md bg-cream text-sm">📦</span>
+            Listing Penjualan Barang
+        </a>
+
         <a href="{{ route('kategori') }}" wire:navigate class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium text-ink-800 transition hover:bg-cream">
             <span class="grid size-7 place-items-center rounded-md bg-cream text-sm">🏷️</span>
             Kategori

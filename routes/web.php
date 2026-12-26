@@ -34,6 +34,7 @@ Route::livewire('/kategori','pages::user.kategori')->name('kategori');
 Route::livewire('/brands','pages::user.merek')->name('brands');
 Route::livewire('/paket-langganan-seller', 'pages::user.paket-langganan')->name('paket-langganan-seller');
 Route::livewire('/detail-paket-langganan-seller/{planId}', 'pages::user.detail-paket-langganan')->name('detail-paket-langganan-seller');
+Route::livewire('/penjualan','pages::user.sales')->name('penjualan');
 });
 
 // halaman Umum

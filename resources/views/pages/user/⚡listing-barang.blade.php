@@ -7,6 +7,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use App\Models\Listing;
 use App\Models\ListingImage;
+use App\Models\sales;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Livewire\WithFileUploads;
@@ -15,6 +16,7 @@ use Illuminate\Support\Str;
 use Intervention\Image\Interfaces\ImageManagerInterface;
 use Intervention\Image\Format;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 
 new class extends Component
@@ -45,6 +47,13 @@ new class extends Component
     public $images = [];
     public $existingImages = [];
 
+// ================= FORM PENJUALAN =================
+
+public $quantity = 1;
+public $sold_at = '';
+public $notes = '';
+public $price_sales='';
+
     private function imageRules(): array
 {
     return [
@@ -54,6 +63,7 @@ new class extends Component
 }
 
     // ================= OPEN MODAL =================
+
 
 public function openmodal($type, $id = null)
 {
@@ -65,13 +75,33 @@ public function openmodal($type, $id = null)
     ]);
 
     $this->modalType = $type;
-    $this->showModal = true;
 
-    if (in_array($type, ['edit', 'detail', 'hapus'])) {
+    if (in_array($type, ['edit', 'detail', 'hapus', 'jual'])) {
 
-        $this->selectListing = Listing::with('images')->findOrFail($id);
+        $storeId = Auth::user()->usertoko->id;
 
+        $query = Listing::query()
+            ->where('id', $id)
+            ->where('store_id', $storeId)
+            ->where('user_id', Auth::id());
+
+        // Ambil gambar hanya untuk edit dan detail
         if (in_array($type, ['edit', 'detail'])) {
+            $query->with('images');
+        }
+
+        $this->selectListing = $query->firstOrFail();
+
+        // FORM PENJUALAN
+        if ($type === 'jual') {
+            $this->quantity = 1;
+            $this->sold_at = now()->format('Y-m-d\TH:i');
+            $this->notes = '';
+        }
+
+        // FORM EDIT DAN DETAIL
+        if (in_array($type, ['edit', 'detail'])) {
+
             $this->name = $this->selectListing->name;
             $this->slug = $this->selectListing->slug;
             $this->description = $this->selectListing->description;
@@ -86,17 +116,19 @@ public function openmodal($type, $id = null)
             $this->is_negotiable = (int) $this->selectListing->is_negotiable;
             $this->status = $this->selectListing->status;
 
-          $this->existingImages = $this->selectListing->images
-    ->map(fn ($image) => [
-        'id' => $image->id,
-        'url' => Storage::disk('public')->url($image->image_path),
-        'is_primary' => $image->is_primary,
-    ])
-    ->toArray();
-
+            $this->existingImages = $this->selectListing->images
+                ->map(fn ($image) => [
+                    'id' => $image->id,
+                    'url' => Storage::disk('public')->url($image->image_path),
+                    'is_primary' => $image->is_primary,
+                ])
+                ->toArray();
         }
 
     } else {
+
+        $this->selectListing = null;
+
         $this->reset([
             'name',
             'slug',
@@ -110,6 +142,66 @@ public function openmodal($type, $id = null)
         $this->stock = 0;
         $this->is_negotiable = 0;
         $this->status = 'active';
+    }
+
+    $this->showModal = true;
+}
+
+
+public function catatPenjualan()
+{
+    $this->validate([
+        'quantity' => 'required|integer|min:1',
+        'sold_at' => 'required|date',
+        'notes' => 'nullable|string|max:1000',
+    ]);
+
+    try {
+
+        DB::transaction(function () {
+
+            $listing = Listing::query()
+                ->where('id', $this->selectListing->id)
+                ->where('store_id', Auth::user()->usertoko->id)
+                ->where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Periksa stok
+            if ($this->quantity > $listing->stock) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'quantity' => 'Stok tidak mencukupi.',
+                ]);
+            }
+
+            // Hitung total harga
+            $this->price_sales = $listing->price * $this->quantity;
+
+            // Simpan data penjualan
+            sales::create([
+                'store_id' => $listing->store_id,
+                'listing_id' => $listing->id,
+                'user_id' => Auth::id(),
+                'quantity' => $this->quantity,
+                'price' => $this->price_sales,
+                'sold_at' => $this->sold_at,
+                'notes' => $this->notes,
+            ]);
+
+            // Kurangi stok listing
+            $listing->decrement('stock', $this->quantity);
+
+        });
+
+        session()->flash('success', 'Penjualan berhasil dicatat!');
+        $this->closeModal();
+
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        throw $e;
+
+    } catch (\Throwable $th) {
+        report($th);
+        session()->flash('error', 'Gagal mencatat penjualan.');
     }
 }
 
@@ -366,6 +458,11 @@ $this->reset([
     'price',
     'images',
     'existingImages',
+
+    // Reset form penjualan
+    'quantity',
+    'sold_at',
+    'notes',
 ]);
 
         $this->condition = 'new';
@@ -449,7 +546,11 @@ $produkinactive = Listing::where('store_id', $storeId)
 <div>
 
 
-@assets
+
+
+    {{-- It is quality rather than quantity that matters. - Lucius Annaeus Seneca --}}
+
+    @assets
 <style>
     /* ---- Compact mode untuk layar pendek (landscape laptop / zoom 100%) ---- */
     @media (max-height: 680px) {
@@ -479,7 +580,6 @@ $produkinactive = Listing::where('store_id', $storeId)
 @endassets
 
 
-    {{-- It is quality rather than quantity that matters. - Lucius Annaeus Seneca --}}
      {{-- ===================== OVERLAY (MOBILE) ===================== --}}
     <div id="sidebarOverlay" class="fixed inset-0 z-40 hidden bg-ink-900/50 backdrop-blur-sm lg:hidden" onclick="closeSidebar()"></div>
 
@@ -780,6 +880,12 @@ $produkinactive = Listing::where('store_id', $storeId)
         {{-- Aksi --}}
         <td class="px-3 py-3 text-right sm:px-4">
             <div class="flex items-center justify-end gap-1">
+                <button
+    wire:click="openmodal('jual', {{ $p->id }})"
+    class="rounded-lg bg-brand-500 px-3 py-2 text-xs font-semibold text-white"
+>
+    Catat Penjualan
+</button>
 
                 {{-- Detail --}}
                 <button
@@ -926,6 +1032,120 @@ $produkinactive = Listing::where('store_id', $storeId)
 
                 {{-- BODY --}}
                 <div id="listing-modal-body" class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+
+                    @if ($modalType === 'jual' && $selectListing)
+
+    <div class="space-y-5">
+
+        <div>
+            <h3 class="text-lg font-bold text-ink-900">
+                Catat Penjualan
+            </h3>
+            <p class="mt-1 text-sm text-muted">
+                Masukkan jumlah produk yang berhasil terjual.
+            </p>
+        </div>
+
+        {{-- Informasi produk --}}
+        <div class="rounded-xl border border-line bg-gray-50 p-4">
+            <div class="text-sm font-bold text-ink-900">
+                {{ $selectListing->name }}
+            </div>
+
+            <div class="mt-2 flex justify-between text-sm">
+                <span class="text-muted">Harga produk</span>
+                <span class="font-semibold">
+                    Rp{{ number_format($selectListing->price, 0, ',', '.') }}
+                </span>
+            </div>
+
+            <div class="mt-1 flex justify-between text-sm">
+                <span class="text-muted">Stok tersedia</span>
+                <span class="font-semibold">
+                    {{ $selectListing->stock }} unit
+                </span>
+            </div>
+        </div>
+
+        {{-- Jumlah terjual --}}
+        <div>
+            <label class="mb-2 block text-sm font-semibold">
+                Jumlah Terjual
+            </label>
+
+            <input
+                type="number"
+                wire:model="quantity"
+                min="1"
+                max="{{ $selectListing->stock }}"
+                class="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500"
+            >
+
+            @error('quantity')
+                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- Tanggal penjualan --}}
+        <div>
+            <label class="mb-2 block text-sm font-semibold">
+                Tanggal Penjualan
+            </label>
+
+            <input
+                type="datetime-local"
+                wire:model="sold_at"
+                class="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500"
+            >
+
+            @error('sold_at')
+                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- Catatan --}}
+        <div>
+            <label class="mb-2 block text-sm font-semibold">
+                Catatan (Opsional)
+            </label>
+
+            <textarea
+                wire:model="notes"
+                rows="3"
+                class="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-brand-500"
+                placeholder="Catatan penjualan..."
+            ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2">
+            <button
+                type="button"
+                wire:click="closeModal"
+                class="rounded-lg border border-line px-4 py-2 text-sm"
+            >
+                Batal
+            </button>
+
+            <button
+                type="button"
+                wire:click="catatPenjualan"
+                wire:loading.attr="disabled"
+                wire:target="catatPenjualan"
+                class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white"
+            >
+                <span wire:loading.remove wire:target="catatPenjualan">
+                    Simpan Penjualan
+                </span>
+
+                <span wire:loading wire:target="catatPenjualan">
+                    Menyimpan...
+                </span>
+            </button>
+        </div>
+
+    </div>
+
+@endif
 
                     {{-- ============================================================ --}}
                     {{-- ====================== DETAIL ============================== --}}

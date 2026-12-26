@@ -6,14 +6,19 @@ use App\Models\regencies;
 use App\Models\Stores;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
+use Livewire\Attributes\Validate;
+use Livewire\WithFileUploads;
+use Illuminate\Support\Facades\Storage;
 
 new class extends Component
 {
+    use WithFileUploads;
     public $name = '';
     public $slug = '';
     public $description = '';
     public $logo;
-    public $banner;
+    #[Validate('image|max:1024')]
+public $banner;
     public $phone = '';
     public $whatsapp = '';
     public $address = '';
@@ -60,6 +65,34 @@ public function mount()
     $this->province = $data->province;
     $this->city = $data->city;
     $this->district = $data->district;
+}
+
+
+
+public function updatedBanner()
+{
+    $this->validate([
+        'banner' => 'required|image|max:1024',
+    ]);
+
+    $toko = Auth::user()->usertoko;
+
+    // Hapus banner lama jika ada
+    if ($toko->banner && Storage::disk('public')->exists($toko->banner)) {
+        Storage::disk('public')->delete($toko->banner);
+    }
+
+    // Simpan banner baru
+    $path = $this->banner->store('banner', 'public');
+
+    // Update database
+    $toko->update([
+        'banner' => $path,
+    ]);
+
+    $this->reset('banner');
+
+    session()->flash('success', 'Banner berhasil diperbarui!');
 }
 
 
@@ -161,6 +194,7 @@ public function simpan()
         'Informasi toko berhasil diperbarui!'
     );
 }
+
 
     public function render()
     {
@@ -284,14 +318,58 @@ $districts = districts::query()
             <div class="mb-4 overflow-hidden rounded-2xl border border-line bg-white">
 
                 {{-- banner --}}
-                <div class="relative h-32 bg-gradient-to-br from-brand-500 via-brand-400 to-[#FFB085] sm:h-40">
-                    <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 20px 20px; m-3"></div>
+{{-- BANNER --}}
+<div class="relative h-32 overflow-hidden bg-gradient-to-br from-brand-500 via-brand-400 to-[#FFB085] sm:h-40">
 
-                    {{-- tombol edit banner --}}
-                    <button class="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-ink-900 shadow-sm backdrop-blur transition hover:bg-white">
-                        ✏️ Ganti Banner
-                    </button>
-                </div>
+    {{-- Gambar banner --}}
+    @if ($data->banner)
+        <img
+            src="{{ asset('storage/' . $data->banner) }}"
+            class="absolute inset-0 h-full w-full object-cover"
+            alt="Banner toko"
+        >
+    @endif
+
+    {{-- Pattern --}}
+    <div
+        class="pointer-events-none absolute inset-0 opacity-20"
+        style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 20px 20px;"
+    ></div>
+
+    {{-- Tombol ganti banner --}}
+    <div class="absolute right-3 top-3 z-10">
+
+        <label
+            for="bannerUpload"
+            class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/40 bg-white/95 px-3.5 py-2 text-xs font-semibold text-gray-800 shadow-lg backdrop-blur-md transition hover:bg-white hover:shadow-xl active:scale-95"
+        >
+            <i class="fa-solid fa-camera text-brand-500"></i>
+          ✏️  Ganti Banner
+        </label>
+
+        <input
+            id="bannerUpload"
+            type="file"
+            wire:model="banner"
+            accept="image/*"
+            class="hidden"
+        >
+
+    </div>
+
+    {{-- Loading --}}
+    <div
+        wire:loading
+        wire:target="banner"
+        class="absolute inset-0 z-20 flex items-center justify-center bg-black/40"
+    >
+        <div class="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow">
+            <i class="fa-solid fa-spinner animate-spin text-brand-500"></i>
+            Mengupload banner...
+        </div>
+    </div>
+
+</div>
 
                 {{-- info toko --}}
                 <div class="relative px-4 pb-4 sm:px-6 sm:pb-5">

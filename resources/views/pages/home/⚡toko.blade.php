@@ -138,10 +138,23 @@ public function resetfilter()
 
     {{-- ===================== HERO TOKO ===================== --}}
     <section class="relative pb-6">
-        {{-- Banner --}}
-        <div class="relative h-40 overflow-hidden bg-gradient-to-br from-brand-500 via-brand-400 to-[#FFB085] sm:h-52">
-            <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 20px 20px;"></div>
-        </div>
+{{-- Banner --}}
+{{-- Banner --}}
+<div class="relative h-48 overflow-hidden bg-linear-to-br from-brand-500 via-brand-400 to-[#e5e1df] sm:h-72 lg:h-80">
+    @if ($toko->banner)
+        <img
+            src="{{ asset('storage/' . $toko->banner) }}"
+            alt="Banner {{ $toko->name ?? 'toko' }}"
+            class="h-full w-full object-cover object-center"
+        >
+        <div class="pointer-events-none absolute inset-0 bg-linear-to-t from-ink-900/35 via-transparent to-transparent"></div>
+    @else
+        <div
+            class="pointer-events-none absolute inset-0 opacity-20"
+            style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 20px 20px;"
+        ></div>
+    @endif
+</div>
 
         {{-- Card Info Toko (Menumpuk di atas Banner) --}}
         <div class="mx-auto max-w-7xl px-4 sm:px-6">
